@@ -62,6 +62,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -145,6 +146,7 @@ fun TasksScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAddTask,
+                modifier = Modifier.testTag(TestTags.ADD_TASK_FAB),
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = { Text("New task") }
             )
@@ -282,7 +284,7 @@ private fun SwipeableTaskRow(
     )
     SwipeToDismissBox(
         state = dismissState,
-        modifier = modifier,
+        modifier = modifier.testTag(TestTags.taskRow(task.title)),
         enableDismissFromStartToEnd = false,
         backgroundContent = {
             Box(

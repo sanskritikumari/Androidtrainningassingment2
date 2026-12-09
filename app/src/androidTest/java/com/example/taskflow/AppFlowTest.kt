@@ -3,13 +3,14 @@ package com.example.taskflow
 import android.graphics.Bitmap
 import android.util.Log
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.services.storage.TestStorage
+import com.example.taskflow.ui.tasks.TestTags
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,7 +29,6 @@ import org.junit.runner.RunWith
  * They launch the REAL app (real Hilt graph, Room database, DataStore and Service)
  * on an emulator and drive it the way a user would. Each test saves screenshots.
  */
-@OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class AppFlowTest {
 
@@ -37,27 +38,38 @@ class AppFlowTest {
 
     // ---------- helpers ----------
 
-    private fun waitForText(text: String, timeout: Long = 15_000) =
+    private fun waitForText(text: String, timeout: Long = 15_000) = compose.waitUntil(timeout) {
+        compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true)
+            .fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun waitForNoText(text: String, timeout: Long = 15_000) = compose.waitUntil(timeout) {
+        compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true)
+            .fetchSemanticsNodes().isEmpty()
+    }
+
+    private fun waitForTag(tag: String, present: Boolean = true, timeout: Long = 15_000) =
         compose.waitUntil(timeout) {
-            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() == present
         }
 
-    private fun waitForNoText(text: String, timeout: Long = 15_000) =
-        compose.waitUntil(timeout) {
-            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isEmpty()
-        }
+    /** Clicks the Text itself (unmerged), so it works inside any button, chip or FAB. */
+    private fun clickText(text: String, substring: Boolean = false) =
+        compose.onNodeWithText(text, substring = substring, useUnmergedTree = true).performClick()
 
     private fun field(label: String) = compose.onNode(hasSetTextAction() and hasText(label))
 
+    private fun row(title: String) = compose.onNodeWithTag(TestTags.taskRow(title))
+
     private fun addTask(title: String, description: String = "") {
-        waitForText("New task")
-        compose.onNodeWithText("New task").performClick()
+        waitForTag(TestTags.ADD_TASK_FAB)
+        compose.onNodeWithTag(TestTags.ADD_TASK_FAB).performClick()
         waitForText("Add task")
         field("Title").performTextInput(title)
         if (description.isNotEmpty()) field("Description").performTextInput(description)
-        compose.onNodeWithText("Add task").performClick()
-        waitForNoText("Add task")          // back on the list (save is async)
-        waitForText(title)
+        clickText("Add task")
+        waitForTag(TestTags.taskRow(title))   // saved in Room -> Flow -> list
+        waitForNoText("Add task")
     }
 
     private fun screenshot(name: String) {
@@ -74,7 +86,7 @@ class AppFlowTest {
 
     @Test fun addTask_appearsInList() {
         addTask("Buy milk $id", "Two litres, low fat")
-        compose.onNodeWithText("Buy milk $id").assertExists()
+        row("Buy milk $id").assertExists()
         screenshot("01_task_list")
     }
 
@@ -82,37 +94,38 @@ class AppFlowTest {
         addTask("Alpha $id")
         addTask("Beta $id")
         compose.onNode(hasSetTextAction()).performTextInput("Alpha $id")
-        waitForNoText("Beta $id")          // debounced Room query swapped in
-        compose.onNodeWithText("Alpha $id").assertExists()
+        waitForTag(TestTags.taskRow("Beta $id"), present = false)   // debounced Room query
+        row("Alpha $id").assertExists()
         screenshot("02_search")
     }
 
     @Test fun editTask_changesPriority() {
         addTask("Edit me $id")
-        compose.onNodeWithText("Edit me $id").performClick()
+        row("Edit me $id").performClick()
         waitForText("Save changes")
-        compose.onNodeWithText("High").performClick()
+        clickText("High")
         screenshot("03_task_detail")
-        compose.onNodeWithText("Save changes").performClick()
+        clickText("Save changes")
         waitForNoText("Save changes")
-        waitForText("Edit me $id")
-        compose.onNodeWithText("High").assertExists()
+        waitForTag(TestTags.taskRow("Edit me $id"))
+        waitForText("High")
     }
 
     @Test fun swipeToDelete_thenUndo() {
         addTask("Swipe me $id")
-        compose.onNodeWithText("Swipe me $id").performTouchInput { swipeLeft() }
+        row("Swipe me $id").performTouchInput { swipeLeft() }
         waitForText("Deleted")
+        waitForTag(TestTags.taskRow("Swipe me $id"), present = false)
         screenshot("04_undo_snackbar")
-        compose.onNodeWithText("Undo").performClick()
-        waitForText("Swipe me $id")
+        clickText("Undo")
+        waitForTag(TestTags.taskRow("Swipe me $id"))
     }
 
     @Test fun settings_nameAppearsInGreeting() {
         compose.onNodeWithContentDescription("Settings").performClick()
         waitForText("Your name")
         field("Your name").performTextInput("Asha")
-        compose.onNodeWithText("Save").performClick()
+        clickText("Save")
         screenshot("05_settings")
         compose.onNodeWithContentDescription("Back").performClick()
         waitForText("Hi, Asha")
@@ -121,14 +134,15 @@ class AppFlowTest {
 
     @Test fun focusSession_showsLiveBannerAndStops() {
         addTask("Focus task $id")
-        compose.onNodeWithText("Focus task $id").performClick()
+        row("Focus task $id").performClick()
         waitForText("Start focus")
-        compose.onNodeWithText("Start focus", substring = true).performClick()
-        waitForText("left")                // detail screen shows the live countdown
+        clickText("Start focus", substring = true)
+        waitForText(" left")               // live countdown from the Service's StateFlow
+        screenshot("07_focus_running")
         compose.onNodeWithContentDescription("Back").performClick()
-        waitForText("Focusing on")         // banner driven by the Service's StateFlow
-        screenshot("07_focus_banner")
-        compose.onNodeWithText("Stop").performClick()
+        waitForText("Focusing on")         // banner on the list screen
+        screenshot("08_focus_banner")
+        clickText("Stop")
         waitForNoText("Focusing on")
     }
 }

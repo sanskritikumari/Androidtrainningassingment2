@@ -23,16 +23,14 @@ jobs:
 
       # ubuntu-latest runners ship with the Android SDK preinstalled (ANDROID_HOME)
 
-      - name: Set up Gradle 8.7
+      - name: Set up Gradle (uses the project wrapper)
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.7"
 
       - name: Run unit tests
-        run: gradle testDebugUnitTest --stacktrace
+        run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+        run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload test report
         if: always()
@@ -70,10 +68,8 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Gradle 8.7
+      - name: Set up Gradle (uses the project wrapper)
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.7"
 
       - name: Enable KVM (hardware acceleration for the emulator)
         run: |
@@ -89,7 +85,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: gradle connectedDebugAndroidTest --stacktrace
+          script: ./gradlew connectedDebugAndroidTest --stacktrace
 
       - name: Collect screenshots
         if: always()
