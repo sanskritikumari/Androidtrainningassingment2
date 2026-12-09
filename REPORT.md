@@ -196,7 +196,26 @@ app/src/test/…/TasksViewModelTest.kt, Fakes.kt   unit tests
 | `importSuccess_sendsMessage` | Import result → one-off snackbar event |
 | `offlineAndFocusState_flowIntoUiState` | Network monitor and FocusTimer combine into UiState |
 
-### 10.2 Manual test checklist
+### 10.2 Automated UI tests on an emulator (`AppFlowTest`, Android 10 emulator in CI)
+
+These launch the real app (real Hilt graph, Room, DataStore and foreground service) and drive
+it like a user with the Compose testing APIs. **All 6 pass**, and each saves screenshots
+(see `docs/screenshots/` and the README).
+
+| Test | Verifies end to end |
+|---|---|
+| `addTask_appearsInList` | FAB → form → Room insert → Flow → list row |
+| `search_filtersTheList` | Debounced search swaps the Room query; non-matching rows disappear |
+| `editTask_changesPriority` | Navigation argument → edit → save → "High" badge on the list |
+| `swipeToDelete_thenUndo` | `SwipeToDismissBox` → delete → Snackbar → Undo restores the row |
+| `settings_nameAppearsInGreeting` | DataStore write → Activity-level Flow → greeting "Hi, Asha" |
+| `focusSession_showsLiveBannerAndStops` | Foreground service starts → live countdown on detail and list (shared StateFlow) → Stop clears it |
+
+Stable `testTag`s (`ui/tasks/TestTags.kt`) are used for the FAB and task rows. The first
+emulator run showed that the extended FAB's label is not reliably exposed as merged text, and
+tags fixed this.
+
+### 10.3 Manual test checklist (remaining device checks)
 
 | # | Test | Expected result |
 |---|---|---|
@@ -220,12 +239,18 @@ app/src/test/…/TasksViewModelTest.kt, Fakes.kt   unit tests
 on an Android 8.0+ phone.
 
 **From source:** clone the repository, open it in Android Studio (Koala or newer), sync Gradle and
-run. To run the tests: `gradle testDebugUnitTest`.
+run. The Gradle wrapper is included: `./gradlew assembleDebug`, `./gradlew testDebugUnitTest`,
+and with an emulator running `./gradlew connectedDebugAndroidTest`.
+
+**CI pipeline (every push):** unit tests → debug APK → GitHub Release → Android 10 emulator →
+6 UI tests → screenshots.
 
 ## 12. Limitations
 
 - Cloud import uses a public read-only test API (jsonplaceholder), so local edits are not uploaded.
-- The manual checklist (10.2) still needs to be run on a device.
+- The UI tests cover the main flows on Android 10. Items in 10.3 that the tests don't cover
+  (cloud import over the network, airplane mode, deep links from notifications, focus completion
+  after 30 s) should still be checked by hand on a phone.
 - No instrumented tests (Room DAO, Compose UI) yet.
 
 ## 13. Future enhancements

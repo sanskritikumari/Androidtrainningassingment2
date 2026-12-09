@@ -39,9 +39,25 @@ Every class says which concept it shows (`CONCEPT:`) and which concepts it combi
 6. **Swipe left** to delete, then **Undo** from the snackbar.
 7. **Rotate / kill the process** while editing: drafts survive via `SavedStateHandle`.
 
-## Build
-Open in Android Studio (Koala+), sync Gradle, run on Android 8.0+ (API 26).
-Run tests: `./gradlew testDebugUnitTest` (or `gradle testDebugUnitTest`).
+## Screenshots: real app on an Android emulator
+
+Captured automatically by the UI tests (`app/src/androidTest/.../AppFlowTest.kt`) running on an Android 10 emulator in CI.
+
+| Task list | Search | Task detail | Swipe-delete + Undo |
+|---|---|---|---|
+| ![](docs/screenshots/01_task_list.png) | ![](docs/screenshots/02_search.png) | ![](docs/screenshots/03_task_detail.png) | ![](docs/screenshots/04_undo_snackbar.png) |
+| **Settings** | **Greeting from DataStore** | **Focus timer (Service)** | **Live focus banner** |
+| ![](docs/screenshots/05_settings.png) | ![](docs/screenshots/06_greeting.png) | ![](docs/screenshots/07_focus_running.png) | ![](docs/screenshots/08_focus_banner.png) |
+
+## Build and test
+Open in Android Studio (Koala+), sync Gradle, run on Android 8.0+ (API 26). The Gradle wrapper is included.
+
+```bash
+./gradlew assembleDebug               # build the APK
+./gradlew testDebugUnitTest           # 6 ViewModel unit tests (JVM)
+./gradlew connectedDebugAndroidTest   # 6 end-to-end UI tests (needs a running emulator/device)
+```
+Every push runs all three in GitHub Actions: unit tests → APK → emulator UI tests → screenshots.
 
 ## Architecture
 ```
